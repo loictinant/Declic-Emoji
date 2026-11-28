@@ -1,0 +1,48 @@
+<Project ToolsVersion="Current" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)'==''">Release</Configuration>
+    <Platform Condition="'$(Platform)'==''">AnyCPU</Platform>
+    <ProjectGuid>{7ED17CAB-704E-4998-B685-7ACD85962182}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>DeclicEmoji</RootNamespace>
+    <AssemblyName>DeclicEmoji</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <LangVersion>7.3</LangVersion>
+    <Prefer32Bit>false</Prefer32Bit>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Deterministic>true</Deterministic>
+    <Optimize Condition="'$(Configuration)'=='Release'">true</Optimize>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <DebugSymbols>false</DebugSymbols>
+    <DebugType>none</DebugType>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <ApplicationIcon>Art\DeclicEmoji.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>DeclicEmoji.Program</StartupObject>
+    <WindowsSdkVersion Condition="'$(WindowsSdkVersion)'==''">$([Microsoft.Build.Utilities.ToolLocationHelper]::GetLatestSDKTargetPlatformVersion('Windows','10.0'))</WindowsSdkVersion>
+    <DefineConstants Condition="'$(StoreListingLive)'=='true'">$(DefineConstants);STORE_LISTING_LIVE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System"/><Reference Include="System.Core"/>
+    <Reference Include="System.Drawing"/><Reference Include="System.Windows.Forms"/>
+    <Reference Include="System.Xaml"/><Reference Include="WindowsBase"/>
+    <Reference Include="PresentationCore"/><Reference Include="PresentationFramework"/>
+    <Reference Include="UIAutomationClient"/><Reference Include="UIAutomationTypes"/>
+    <Reference Include="Microsoft.CSharp"/>
+    <Reference Include="System.Runtime"><HintPath>$(MSBuildProgramFiles32)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.2\Facades\System.Runtime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Runtime.WindowsRuntime"><HintPath>$(SystemRoot)\Microsoft.NET\Framework\v4.0.30319\System.Runtime.WindowsRuntime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Windows"><HintPath>$(MSBuildProgramFiles32)\Windows Kits\10\UnionMetadata\$(WindowsSdkVersion)\Windows.winmd</HintPath><Private>false</Private><IsWinMDFile>true</IsWinMDFile></Reference>
+    <Compile Include="Program.cs"/><Compile Include="Catalog.cs"/>
+    <Compile Include="SmileyAnimation.cs"/><Compile Include="ProductLinks.cs"/><Compile Include="StartupSetting.cs"/>
+    <Compile Include="SettingsWindow.cs"/><Compile Include="HotkeySetting.cs"/><Compile Include="Kaomoji.cs"/>
+    <Compile Include="Destination.cs"/><Compile Include="Native.cs"/>
+    <Compile Include="Preferences.cs"/><Compile Include="Palette.xaml.cs"><DependentUpon>Palette.xaml</DependentUpon></Compile>
+    <Page Include="Palette.xaml"><Generator>MSBuild:Compile</Generator></Page>
+    <Resource Include="Art\Mark.png"/><Resource Include="Art\Twemoji.png"/>
+    <EmbeddedResource Include="Data\catalog.tsv.gz"><LogicalName>catalog.gz</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Data\synonyms.tsv"><LogicalName>synonyms.txt</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Art\Tray\Smile*.ico"><LogicalName>Tray.%(Filename).ico</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\notices\*.txt"><LogicalName>Credit.%(Filename).txt</LogicalName></EmbeddedResource>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
+</Project>

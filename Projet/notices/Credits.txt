@@ -1,0 +1,22 @@
+Déclic Emoji 1.0.0
+
+Twemoji · Illustrations
+Illustrations par Twitter, Inc. et les contributeurs de Twemoji, sous licence
+Creative Commons Attribution 4.0 International. Planche d’images indexée de
+emoji-data, présentée par découpes et redimensionnée à l’affichage.
+https://github.com/jdecked/twemoji
+https://creativecommons.org/licenses/by/4.0/
+
+Unicode · Noms et mots-clés
+Données Unicode Emoji 17.0 et annotations CLDR 48. Copyright Unicode, Inc.
+Licence Unicode-3.0. Les annotations de 14 langues ont été réunies pour la
+recherche, avec quelques synonymes supplémentaires.
+https://www.unicode.org/emoji/
+https://cldr.unicode.org/
+
+emoji-data · Coordonnées et alias
+Copyright Cal Henderson. Licence MIT.
+https://github.com/iamcal/emoji-data
+
+Les textes des licences sont reproduits ci-dessous dans l’application et
+figurent également dans le dossier notices du projet.

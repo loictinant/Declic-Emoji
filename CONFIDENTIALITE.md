@@ -1,19 +1,19 @@
 # Politique de confidentialité de Déclic Emoji
 
-Déclic Emoji est une application Windows éditée par Loïc Tinant. La palette et la recherche fonctionnent hors ligne.
+Déclic Emoji est une application Windows éditée par Loïc Tinant. La palette, le catalogue d’emoji et la recherche multilingue fonctionnent hors ligne.
 
-## Données traitées sur l’ordinateur
+## Données sur l’ordinateur
 
-- Les favoris, les 36 derniers emoji utilisés et les réglages sont enregistrés dans le profil Windows de l’utilisateur. Ils servent à retrouver ses choix d’une session à l’autre.
-- Pour insérer l’emoji choisi, l’application utilise les interfaces de Windows pour identifier le champ de saisie actif et y insérer le caractère à la position du curseur ou à la place de la sélection. Le contenu des champs de saisie et l’historique de frappe ne sont pas enregistrés.
-- Quand la copie est demandée ou qu’aucun champ compatible n’est disponible, seul l’emoji choisi est écrit dans le presse-papiers. L’application ne consulte pas son historique.
+- Les favoris, les 36 derniers choix, les collections personnelles et les réglages sont conservés dans le profil Windows de l’utilisateur pour les retrouver après fermeture ou mise à jour.
+- Pour insérer un choix, l’application vérifie si le contrôle actif est une zone de texte modifiable et cible uniquement le caractère sélectionné. Elle n’enregistre ni le contenu des zones de texte ni l’historique de frappe.
+- Pour les éditeurs qui traitent mieux le collage, comme certains navigateurs et messageries, l’application place d’abord le seul emoji ou kaomoji choisi dans le presse-papiers et simule son collage. Si aucun champ compatible n’est trouvé, ce choix reste copié pour un collage manuel avec Ctrl + V. L’application ne lit ni le contenu précédent ni l’historique du presse-papiers.
 
-L’application ne comporte ni compte, ni publicité, ni télémétrie. Ces données d’utilisation restent sur le PC.
+L’application ne comporte ni compte, ni publicité, ni télémétrie. Les données d’utilisation restent sur l’ordinateur.
 
 ## Liens externes
 
-Les liens de la palette ouvrent le navigateur par défaut. Les sites visités appliquent leurs propres règles de confidentialité. Le don facultatif est traité par PayPal sur son site. Déclic Emoji n’accède à aucune donnée de paiement.
+Les liens ouvrent le navigateur par défaut. Les sites visités appliquent leurs propres règles. Les dons facultatifs sont traités par PayPal sur son site ; Déclic Emoji n’accède à aucune donnée de paiement.
 
 ## Contact
 
-Pour une question concernant l’application ou cette politique, utilisez le formulaire du site de Loïc. [Contacter l’éditeur](https://loic-apps.duckdns.org/contact.html)
+Pour toute question sur l’application ou cette politique : [contacter l’éditeur](https://loic-apps.duckdns.org/contact.html).

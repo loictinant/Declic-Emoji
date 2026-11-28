@@ -1,0 +1,24 @@
+name: Publier Déclic Emoji Windows
+on:
+  push:
+    branches: [main]
+    paths:
+      - downloads/DeclicEmoji-1.2.0.exe
+      - .github/workflows/release.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier l'exécutable
+        shell: bash
+        run: echo "fa9ac8efb6bb4ace8b44a43fdea3f056fd6f09364a71874902facdb896fb2f1d  downloads/DeclicEmoji-1.2.0.exe" | sha256sum -c -
+      - name: Créer la version et joindre le fichier Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v1.2.0 >/dev/null 2>&1 || gh release create v1.2.0 --title "Déclic Emoji 1.2.0" --notes-file RELEASE_NOTES.md
+          gh release upload v1.2.0 downloads/DeclicEmoji-1.2.0.exe --clobber

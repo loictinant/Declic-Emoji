@@ -1,0 +1,180 @@
+<Window x:Class="DeclicEmoji.Palette" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Déclic Emoji" Width="620" Height="590"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        WindowStartupLocation="Manual" ShowInTaskbar="False" Topmost="True"
+        FontFamily="Inter, Segoe UI" Foreground="{DynamicResource TextBrush}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+        PreviewKeyDown="OnPaletteKey">
+  <Window.Resources>
+    <SolidColorBrush x:Key="TextBrush" Color="#1C3330"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFEFA"/>
+    <SolidColorBrush x:Key="SideBrush" Color="#F0F4EB"/>
+    <SolidColorBrush x:Key="FooterBrush" Color="#F6F8F0"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#536A60"/>
+    <SolidColorBrush x:Key="LineBrush" Color="#DDE6DB"/>
+    <SolidColorBrush x:Key="InputBrush" Color="White"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#E0EEE4"/>
+    <SolidColorBrush x:Key="PressedBrush" Color="#C5DECE"/>
+    <SolidColorBrush x:Key="SelectedBrush" Color="#D0E4D3"/>
+    <SolidColorBrush x:Key="StarBrush" Color="#826008"/>
+    <Style x:Key="SoftButton" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="4"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value><ControlTemplate TargetType="Button">
+          <Border x:Name="Surface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+               VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource HoverBrush}"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource PressedBrush}"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#19776A"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource SoftButton}">
+      <Setter Property="Height" Value="29"/><Setter Property="Margin" Value="1,1"/>
+      <Setter Property="Padding" Value="8,1"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+    </Style>
+    <Style x:Key="CellButton" TargetType="Button" BasedOn="{StaticResource SoftButton}">
+      <Setter Property="Height" Value="43"/><Setter Property="Margin" Value="1"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="RowItem" TargetType="ListBoxItem">
+      <Setter Property="Focusable" Value="False"/><Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <ContentPresenter HorizontalAlignment="Stretch"/>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Window.Resources>
+  <Border CornerRadius="16" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource MutedBrush}" BorderThickness="1">
+    <Grid>
+      <Grid.RowDefinitions><RowDefinition Height="64"/><RowDefinition Height="64"/>
+        <RowDefinition Height="*"/><RowDefinition Height="49"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <Border CornerRadius="15,15,0,0" Background="#174944" Grid.Row="0">
+        <Grid Margin="16,0,12,0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Image Source="Art/Mark.png" Width="40" Height="40" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <TextBlock Grid.Column="1" Text="Déclic Emoji" FontSize="24" FontWeight="SemiBold" Foreground="White"
+                     VerticalAlignment="Center" Margin="8,0,0,0"/>
+          <Border x:Name="ShortcutBadge" Grid.Column="2" CornerRadius="6" BorderBrush="#56807A" BorderThickness="1"
+                  Padding="8,4" VerticalAlignment="Center" Margin="5,0,12,0" ToolTip="Ouvrir la palette depuis une autre application">
+            <TextBlock x:Name="ShortcutText" Foreground="#E1F1E9" FontSize="11" Text="Ctrl + Maj + Espace"/>
+          </Border>
+          <Button Grid.Column="3" Width="32" Height="32" VerticalAlignment="Center" Style="{StaticResource SoftButton}"
+                  AutomationProperties.Name="Masquer la palette" ToolTip="Masquer (Échap)" Click="OnHide">
+            <Border Width="21" Height="21" CornerRadius="10" Background="#32615A">
+              <Path Data="M 6,6 L 15,15 M 15,6 L 6,15" Stroke="White" StrokeThickness="1.5"/>
+            </Border>
+          </Button>
+        </Grid>
+      </Border>
+      <Border Grid.Row="1" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource LineBrush}">
+        <Border x:Name="SearchBorder" Margin="15,10" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="9" Background="{DynamicResource InputBrush}">
+          <Grid Margin="12,0,5,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="23"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Path Width="17" Height="17" Stretch="Uniform" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.6" StrokeEndLineCap="Round"
+                  Data="M 11.5,11.5 L 16,16 M 13,7 A 6,6 0 1 1 1,7 A 6,6 0 1 1 13,7"/>
+            <Grid Grid.Column="1" Margin="4,0">
+              <TextBox x:Name="SearchBox" AutomationProperties.Name="Recherche multilingue" FontSize="14"
+                       BorderThickness="0" Background="Transparent" Foreground="{DynamicResource TextBrush}" VerticalContentAlignment="Center"
+                       TextChanged="OnSearch" MaxLength="128" Padding="0"/>
+              <TextBlock x:Name="SearchHint" Text="Rechercher dans 14 langues…" Foreground="{DynamicResource MutedBrush}" FontSize="14"
+                         VerticalAlignment="Center" IsHitTestVisible="False" Margin="2,0"/>
+            </Grid>
+            <Button x:Name="ClearButton" Grid.Column="2" Style="{StaticResource SoftButton}" Margin="0,4"
+                    Content="Effacer" Padding="8,0" Foreground="{DynamicResource TextBrush}" FontSize="11" Visibility="Collapsed"
+                    AutomationProperties.Name="Effacer la recherche" Click="OnClear"/>
+          </Grid>
+        </Border>
+      </Border>
+      <Grid Grid.Row="2">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="193"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Border Background="{DynamicResource SideBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel x:Name="Navigation" Margin="7,7,6,7" KeyboardNavigation.DirectionalNavigation="Contained"/>
+          </ScrollViewer>
+        </Border>
+        <Grid Grid.Column="1" Margin="14,11,10,5">
+          <Grid.RowDefinitions><RowDefinition Height="37"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <DockPanel Margin="2,0,4,4" LastChildFill="True">
+            <TextBlock x:Name="ResultCount" DockPanel.Dock="Right" Foreground="{DynamicResource MutedBrush}" FontSize="11" VerticalAlignment="Center" Margin="6,2,0,0"/>
+            <TextBlock x:Name="SectionTitle" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+          <ListBox x:Name="Rows" Grid.Row="1" BorderThickness="0" Padding="0" Background="Transparent" Focusable="False"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                   ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                   ItemContainerStyle="{StaticResource RowItem}" KeyboardNavigation.DirectionalNavigation="Contained">
+            <ListBox.ItemTemplate><DataTemplate>
+              <ItemsControl ItemsSource="{Binding}" Focusable="False">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="{Binding Tag, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate>
+                  <Button Style="{StaticResource CellButton}" AutomationProperties.Name="{Binding Label}" ToolTip="{Binding Label}"
+                          Click="OnEmojiClick" MouseEnter="OnHover" GotKeyboardFocus="OnCellFocus"
+                          PreviewMouseRightButtonUp="OnFavoriteClick"
+                          ContextMenuOpening="OnOptions">
+                    <Button.ContextMenu><ContextMenu/></Button.ContextMenu>
+                    <Grid>
+                      <Image x:Name="EmojiArt" Source="{Binding Image}" Width="27" Height="27" RenderOptions.BitmapScalingMode="HighQuality"/>
+                      <TextBlock x:Name="KaomojiArt" Text="{Binding Text}" FontFamily="Segoe UI, Arial Unicode MS" FontSize="12" TextTrimming="CharacterEllipsis"
+                                 TextAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    </Grid>
+                  </Button>
+                  <DataTemplate.Triggers><DataTrigger Binding="{Binding IsKaomoji}" Value="True">
+                    <Setter TargetName="EmojiArt" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="KaomojiArt" Property="Visibility" Value="Visible"/>
+                  </DataTrigger></DataTemplate.Triggers>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </DataTemplate></ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock x:Name="EmptyMessage" Grid.Row="1" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
+                     FontSize="14" Margin="24,8" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+        </Grid>
+      </Grid>
+      <Border Grid.Row="3" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Background="{DynamicResource FooterBrush}">
+        <Grid Margin="15,4,12,4">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Image x:Name="PreviewImage" Width="25" Height="25" Margin="1,0,11,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <TextBlock x:Name="PreviewKaomoji" Width="73" Margin="1,0,5,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Visibility="Collapsed"/>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock x:Name="PreviewLabel" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="Status" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="StarButton" Width="36" Height="33" Style="{StaticResource SoftButton}"
+                    FontFamily="Segoe UI Symbol" FontSize="19" Foreground="{DynamicResource StarBrush}" Click="OnStar"/>
+            <Button x:Name="OptionsButton" Content="Options" Height="33" Padding="7,4" FontSize="12"
+                    Style="{StaticResource SoftButton}" Foreground="{DynamicResource TextBrush}" Click="OnOptionsClick"
+                    ToolTip="Copie et variantes de l’emoji" ContextMenuOpening="OnOptions">
+              <Button.ContextMenu><ContextMenu Placement="Top"/></Button.ContextMenu>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Border Grid.Row="4" Background="{DynamicResource FooterBrush}" CornerRadius="0,0,15,15" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+        <WrapPanel Margin="11,4">
+          <WrapPanel.Resources>
+            <Style TargetType="Button" BasedOn="{StaticResource SoftButton}">
+              <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/><Setter Property="FontSize" Value="12"/>
+              <Setter Property="Padding" Value="8,5"/><Setter Property="FontWeight" Value="SemiBold"/>
+            </Style>
+          </WrapPanel.Resources>
+          <Button Content="Site web" Tag="site" Click="OnLink"/>
+          <Button Content="GitHub" Tag="github" Click="OnLink"/>
+          <Button x:Name="StoreButton" Content="Microsoft Store" Tag="store" Click="OnLink" Visibility="Collapsed"/>
+          <Button Content="Don PayPal" Tag="don" Click="OnLink" ToolTip="Soutenir le projet par un don facultatif"/>
+          <Button Content="⚙ Paramètres" Click="OnSettings" AutomationProperties.Name="Ouvrir les paramètres"/>
+        </WrapPanel>
+      </Border>
+    </Grid>
+  </Border>
+</Window>

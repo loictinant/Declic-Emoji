@@ -1,0 +1,5 @@
+App/bin/
+App/obj/
+release/
+.vs/
+*.user
