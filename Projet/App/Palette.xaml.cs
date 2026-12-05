@@ -195,6 +195,27 @@ namespace DeclicEmoji
                     !candidate.Text.Contains(char.ConvertFromUtf32(point))));
             return match ?? item;
         }
+        private List<Emoji> SearchKaomoji(string input)
+        {
+            var matches = Kaomoji.Search(input);
+            string phrase = Catalog.Normalize(input);
+            if (phrase.Length == 0) return matches;
+            foreach (var pair in preferences.Keywords)
+            {
+                Emoji item;
+                if (!Kaomoji.ByText.TryGetValue(pair.Key, out item) ||
+                    !pair.Value.Any(word => Catalog.Normalize(word).Contains(phrase)) || matches.Contains(item)) continue;
+                matches.Insert(0, item);
+            }
+            return matches;
+        }
+        private bool SavedMatch(Emoji item, HashSet<string> saved)
+        {
+            if (saved.Contains(item.Text) || saved.Contains(item.Parent)) return true;
+            List<Emoji> family;
+            return item.Text == item.Parent && catalog.Variants.TryGetValue(item.Text, out family) &&
+                family.Any(variant => saved.Contains(variant.Text));
+        }
         private void RefreshList()
         {
             if (searchDelay == null) return;
@@ -213,20 +234,25 @@ namespace DeclicEmoji
                 int scope = SearchScopeBox.SelectedIndex;
                 SectionTitle.Text = scope == 1 ? "Recherche · catégorie" : scope == 2 ? "Recherche · favoris" :
                     scope == 3 ? "Recherche · récents" : page == KaomojiPage ? "Recherche kaomoji" : "Résultats";
-                visible = page == KaomojiPage && scope == 0 ? Kaomoji.Search(SearchBox.Text) :
-                    catalog.Search(SearchBox.Text, preferences.Keywords).Select(Preferred).Distinct().ToList();
-                if (scope == 2 || scope == 3)
+                if (page == KaomojiPage && scope == 0) visible = SearchKaomoji(SearchBox.Text);
+                else if (scope == 2 || scope == 3)
                 {
-                    var kaomoji = Kaomoji.Search(SearchBox.Text);
-                    visible.AddRange(kaomoji.Where(item => !visible.Contains(item)));
+                    var saved = Saved(scope == 2 ?
+                        preferences.FavoritesFor(currentApp).Concat(preferences.Favorites) : preferences.Recent);
+                    var savedTexts = new HashSet<string>(saved.Select(item => item.Text));
+                    var parents = new HashSet<string>(catalog.Search(SearchBox.Text, preferences.Keywords,
+                        item => SavedMatch(item, savedTexts)).Select(item => item.Parent));
+                    var kaomoji = new HashSet<Emoji>(SearchKaomoji(SearchBox.Text));
+                    visible = saved.Where(item => item.IsKaomoji ? kaomoji.Contains(item) : parents.Contains(item.Parent))
+                        .Distinct().ToList();
                 }
-                if (scope == 1) visible = visible.Where(item => item.Group == lastGroupPage).ToList();
-                if (scope == 2)
+                else
                 {
-                    var favorites = new HashSet<string>(preferences.Favorites.Concat(preferences.FavoritesFor(currentApp)));
-                    visible = visible.Where(item => favorites.Contains(item.Text) || favorites.Contains(item.Parent)).ToList();
+                    visible = catalog.Search(SearchBox.Text, preferences.Keywords,
+                        scope == 1 ? new Func<Emoji, bool>(item => item.Group == lastGroupPage) : null)
+                        .Select(Preferred).Distinct().ToList();
+                    if (scope == 0) visible.AddRange(SearchKaomoji(SearchBox.Text).Where(item => !visible.Contains(item)));
                 }
-                if (scope == 3) visible = visible.Where(item => preferences.Recent.Contains(item.Text)).ToList();
                 if (scope == 0 && !string.IsNullOrEmpty(currentApp))
                 {
                     var appFavorites = new HashSet<string>(preferences.FavoritesFor(currentApp));
@@ -247,7 +273,7 @@ namespace DeclicEmoji
                 Math.Max(2, preferences.Columns - 4) : preferences.Columns;
             Tag = columns;
             ResultCount.Text = visible.Count.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) +
-                (page == KaomojiPage ? " kaomoji" : " choix");
+                (page == KaomojiPage && (!searching || SearchScopeBox.SelectedIndex == 0) ? " kaomoji" : " choix");
             var rows = new List<List<Emoji>>();
             for (int i = 0; i < visible.Count; i += columns) rows.Add(visible.GetRange(i, Math.Min(columns, visible.Count - i)));
             Rows.ItemsSource = rows;

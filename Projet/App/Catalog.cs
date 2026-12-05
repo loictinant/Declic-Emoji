@@ -231,22 +231,27 @@ namespace DeclicEmoji
             }
             return score;
         }
-        internal List<Emoji> Search(string input, IDictionary<string, List<string>> custom = null)
+        internal List<Emoji> Search(string input, IDictionary<string, List<string>> custom = null,
+            Func<Emoji, bool> include = null)
         {
             Emoji exact;
-            if (byGlyph.TryGetValue(input.Trim().Replace("\ufe0f", ""), out exact)) return new List<Emoji> { exact };
+            if (byGlyph.TryGetValue(input.Trim().Replace("\ufe0f", ""), out exact))
+                return include == null || include(exact) ? new List<Emoji> { exact } : new List<Emoji>();
             string phrase = Normalize(input);
             if (phrase.Length == 0) return new List<Emoji>();
             string[] words = phrase.Split(' ');
             var matches = new List<KeyValuePair<Emoji, int>>();
             foreach (var item in Bases)
             {
+                List<Emoji> family;
+                Variants.TryGetValue(item.Text, out family);
+                if (include != null && !include(item) && (family == null || !family.Any(include))) continue;
                 int rank = Score(item, phrase, words, custom);
                 if (rank >= 0) matches.Add(new KeyValuePair<Emoji, int>(item, rank));
-                List<Emoji> family;
-                if (!Variants.TryGetValue(item.Text, out family)) continue;
+                if (family == null) continue;
                 foreach (var variant in family)
                 {
+                    if (include != null && !include(variant)) continue;
                     // A broad match shows the base once. A specific request such as
                     // "thumbs up dark skin tone" can return the individual variation.
                     List<string> variantAliases;
@@ -259,7 +264,8 @@ namespace DeclicEmoji
             }
             if (matches.Count > 0) return matches.OrderByDescending(pair => pair.Value).Select(pair => pair.Key).ToList();
             if (phrase.Length > 40 || words.Length > 3) return new List<Emoji>();
-            return Bases.Select(item => new KeyValuePair<Emoji, int>(item, FuzzyScore(item, words, custom)))
+            return Bases.Where(item => include == null || include(item)).Select(item =>
+                new KeyValuePair<Emoji, int>(item, FuzzyScore(item, words, custom)))
                 .Where(pair => pair.Value >= 0).OrderByDescending(pair => pair.Value).Take(50)
                 .Select(pair => pair.Key).ToList();
         }
