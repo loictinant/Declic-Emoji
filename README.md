@@ -11,6 +11,20 @@ Déclic Emoji est une palette Windows qui s’ouvre près de l’horloge. Elle r
 
 Le raccourci s’active s’il est disponible sur le PC. **Échap** masque la palette. Un clic droit sur l’icône près de l’horloge permet de quitter l’application.
 
+Dans **Paramètres**, tu peux activer un second raccourci pour réinsérer le dernier emoji ou kaomoji utilisé sans ouvrir la palette. Il est désactivé par défaut et doit être différent du raccourci d’ouverture. L’insertion et le repli vers le presse-papiers fonctionnent comme lors d’un choix dans la palette.
+
+## Nouveautés 1.3.0
+
+- **Recherche :** si aucun résultat exact n’est trouvé, une petite faute de frappe est tolérée. Le menu au-dessus des résultats limite la recherche à la catégorie courante, aux favoris ou aux récents.
+- **Mots-clés personnels :** ouvre **Options → Ajouter un mot-clé personnel** sur un choix. Tu peux ensuite retirer ce mot-clé dans **Paramètres**.
+- **Clavier :** utilise **Ctrl + Tab** ou **Ctrl + Maj + Tab** pour parcourir les catégories, **↓** depuis la recherche pour atteindre le premier résultat, puis les flèches, **Début** et **Fin** pour circuler dans la grille. **F4** ou **Maj + F10** ouvre les options et les variantes du résultat ciblé.
+- **Favoris par application :** quand une autre application est active, **Options** permet d’ajouter un choix à ses favoris. Ils apparaissent dans une rubrique dédiée et remontent dans ses résultats. Seul le nom du processus est enregistré localement.
+- **Presse-papiers :** une insertion réussie par collage restaure, si possible, son contenu précédent. Ce comportement est activé par défaut et réglable dans **Paramètres**. Une copie de secours ou une copie explicite garde le choix dans le presse-papiers.
+- **Image :** **Options → Copier comme image** place une image Twemoji de 80 × 80 pixels dans le presse-papiers.
+- **Teint par emoji :** **Options → Teint favori pour cet emoji** mémorise une variante qui prime sur le réglage global.
+- **Palette épinglée :** le bouton en forme de losange garde la palette visible pour plusieurs choix successifs.
+- **Version Unicode :** le pied de la palette indique la version d’introduction de l’emoji survolé. Le rendu exact dépend de Windows et de l’application de destination.
+
 ## Rechercher et retrouver un emoji
 
 Déclic Emoji est gratuit. Le bouton **Don PayPal** ouvre la page de soutien de Loïc. Toutes les fonctions sont accessibles quel que soit le montant versé, y compris sans don. Le pied de la palette donne accès au site et au dépôt GitHub. La distribution Store propose aussi un lien vers sa fiche.
@@ -47,7 +61,7 @@ Survole un emoji pour voir son nom. Un **clic droit** l’ajoute aux favoris et 
 | Fichier | Usage |
 | --- | --- |
 | `DeclicEmoji.exe` | Application portable à lancer directement ou à joindre à une release GitHub. |
-| `DeclicEmoji-1.2.0-Store-x64.msix` | Paquet x64 destiné à la soumission Microsoft Store sous l’identité réservée. |
+| `DeclicEmoji-1.3.0-Store-x64.msix` | Paquet x64 destiné à la soumission Microsoft Store sous l’identité réservée. |
 | `Projet/` | Sources C# et WPF, illustrations, catalogue, licences et script de compilation. |
 
 Le projet cible Windows 10 version 2004 et les versions ultérieures, ainsi que Windows 11. L’EXE utilise .NET Framework 4.7.2 ou ultérieur. Le projet embarque les données et les images dans l’exécutable. Les fichiers livrés sont non signés. Pour essayer l’application immédiatement, utilise l’EXE.
@@ -71,7 +85,7 @@ $nomEditeur = Read-Host 'Package/Properties/PublisherDisplayName'
 .\Build.ps1 -PackageName $nomPaquet -Publisher $editeur -PublisherDisplayName $nomEditeur
 ```
 
-Le fichier `DeclicEmoji-1.2.0-Store-x64.msix` correspond à l’identité indiquée. La soumission et la certification se font dans Partner Center. Ajoute `-StoreListingLive` à la commande si la fiche Store est publique : le bouton Microsoft Store sera alors visible aussi dans l’EXE portable.
+Le fichier `DeclicEmoji-1.3.0-Store-x64.msix` correspond à l’identité indiquée. La soumission et la certification se font dans Partner Center. Ajoute `-StoreListingLive` à la commande si la fiche Store est publique : le bouton Microsoft Store sera alors visible aussi dans l’EXE portable.
 
 Le paquet déclare `runFullTrust`. L’application de bureau utilise la zone de notification, un raccourci global et les interfaces d’accessibilité de Windows pour retrouver le contrôle de saisie actif. Elle insère l’emoji choisi sur une action de l’utilisateur. Elle peut écrire l’emoji dans le presse-papiers et conserve localement les favoris et les récents.
 

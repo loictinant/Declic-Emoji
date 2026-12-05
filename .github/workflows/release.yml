@@ -1,24 +1,60 @@
-name: Publier Déclic Emoji Windows
+name: Construire et publier Déclic Emoji Windows
 on:
   push:
-    branches: [main]
-    paths:
-      - downloads/DeclicEmoji-1.2.0.exe
-      - .github/workflows/release.yml
+    branches: [main, 'codex/**']
+    tags: ['v1.3.0']
+  pull_request:
   workflow_dispatch:
+    inputs:
+      package_name:
+        description: Identité Package/Identity/Name de Partner Center (facultatif)
+        required: false
+      publisher:
+        description: Identité Package/Identity/Publisher de Partner Center (facultatif)
+        required: false
+      publisher_display_name:
+        description: PublisherDisplayName de Partner Center (facultatif)
+        required: false
 permissions:
   contents: write
 jobs:
-  windows-release:
-    runs-on: ubuntu-latest
+  windows-build:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Vérifier l'exécutable
-        shell: bash
-        run: echo "fa9ac8efb6bb4ace8b44a43fdea3f056fd6f09364a71874902facdb896fb2f1d  downloads/DeclicEmoji-1.2.0.exe" | sha256sum -c -
-      - name: Créer la version et joindre le fichier Windows
+      - name: Construire l'EXE et le MSIX de prévisualisation
+        shell: pwsh
+        run: ./Projet/Build.ps1 -Preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeclicEmoji-preview
+          path: |
+            Projet/release/DeclicEmoji.exe
+            Projet/release/DeclicEmoji-1.3.0-Preview-x64.msix
+      - name: Construire le MSIX Microsoft Store
+        if: github.event_name == 'workflow_dispatch' && inputs.package_name != '' && inputs.publisher != '' && inputs.publisher_display_name != ''
+        shell: pwsh
+        env:
+          PACKAGE_NAME: ${{ inputs.package_name }}
+          PUBLISHER: ${{ inputs.publisher }}
+          PUBLISHER_DISPLAY_NAME: ${{ inputs.publisher_display_name }}
+        run: ./Projet/Build.ps1 -PackageName $env:PACKAGE_NAME -Publisher $env:PUBLISHER -PublisherDisplayName $env:PUBLISHER_DISPLAY_NAME
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.package_name != '' && inputs.publisher != '' && inputs.publisher_display_name != ''
+        with:
+          name: DeclicEmoji-Store
+          path: Projet/release/DeclicEmoji-1.3.0-Store-x64.msix
+      - name: Publier la release GitHub
+        if: startsWith(github.ref, 'refs/tags/v1.3.0')
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v1.2.0 >/dev/null 2>&1 || gh release create v1.2.0 --title "Déclic Emoji 1.2.0" --notes-file RELEASE_NOTES.md
-          gh release upload v1.2.0 downloads/DeclicEmoji-1.2.0.exe --clobber
+          Copy-Item Projet/release/DeclicEmoji.exe Projet/release/DeclicEmoji-1.3.0.exe
+          gh release view v1.3.0 *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload v1.3.0 Projet/release/DeclicEmoji-1.3.0.exe --clobber
+          } else {
+            gh release create v1.3.0 Projet/release/DeclicEmoji-1.3.0.exe --title 'Déclic Emoji 1.3.0' --notes-file RELEASE_NOTES.md
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Publication GitHub impossible.' }

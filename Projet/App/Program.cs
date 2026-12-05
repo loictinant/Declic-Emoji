@@ -15,8 +15,8 @@ using Forms = System.Windows.Forms;
 [assembly: AssemblyTitle("Déclic Emoji")]
 [assembly: AssemblyProduct("Déclic Emoji")]
 [assembly: AssemblyDescription("Palette d’emoji multilingue pour Windows")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 namespace DeclicEmoji
 {
@@ -53,11 +53,14 @@ namespace DeclicEmoji
         private readonly HwndSource receiver;
         private readonly RegisteredWaitHandle wait;
         private bool shortcut;
+        private bool repeatShortcut;
         private int registeredIndex;
+        private int registeredRepeatIndex;
         private Palette palette;
         private Destination target;
         private bool busy, opening, disposed;
         private const int HotkeyId = 0xDEE;
+        private const int RepeatHotkeyId = 0xDEF;
 
         internal Resident(Application app, EventWaitHandle signal, Preferences preferences, Func<string, Task<bool>> copy, StartupSetting startup)
         {
@@ -72,6 +75,12 @@ namespace DeclicEmoji
             registeredIndex = preferences.HotkeyIndex;
             var initial = HotkeySetting.Options[registeredIndex];
             shortcut = Native.RegisterHotKey(receiver.Handle, HotkeyId, initial.Modifiers, initial.Key);
+            registeredRepeatIndex = preferences.RepeatHotkeyIndex;
+            if (registeredRepeatIndex > 0 && registeredRepeatIndex - 1 != registeredIndex)
+            {
+                var repeat = HotkeySetting.Options[registeredRepeatIndex - 1];
+                repeatShortcut = Native.RegisterHotKey(receiver.Handle, RepeatHotkeyId, repeat.Modifiers, repeat.Key);
+            }
             wait = ThreadPool.RegisterWaitForSingleObject(signal, (state, timedOut) => {
                 if (!app.Dispatcher.HasShutdownStarted) app.Dispatcher.BeginInvoke(new Action(() => Open(true)));
             }, null, Timeout.Infinite, false);
@@ -95,6 +104,7 @@ namespace DeclicEmoji
         private bool TryHotkey(int index)
         {
             if (index < 0 || index >= HotkeySetting.Options.Length) return false;
+            if (index + 1 == preferences.RepeatHotkeyIndex) return false;
             if (shortcut && index == registeredIndex) return true;
             if (shortcut) Native.UnregisterHotKey(receiver.Handle, HotkeyId);
             var choice = HotkeySetting.Options[index];
@@ -104,10 +114,61 @@ namespace DeclicEmoji
             shortcut = Native.RegisterHotKey(receiver.Handle, HotkeyId, previous.Modifiers, previous.Key);
             return false;
         }
+        private bool TryRepeatHotkey(int index)
+        {
+            if (index < 0 || index > HotkeySetting.Options.Length || index == preferences.HotkeyIndex + 1) return false;
+            if (index == 0)
+            {
+                if (repeatShortcut) Native.UnregisterHotKey(receiver.Handle, RepeatHotkeyId);
+                repeatShortcut = false; registeredRepeatIndex = 0;
+                return true;
+            }
+            if (repeatShortcut && index == registeredRepeatIndex) return true;
+            if (repeatShortcut) Native.UnregisterHotKey(receiver.Handle, RepeatHotkeyId);
+            var choice = HotkeySetting.Options[index - 1];
+            if (Native.RegisterHotKey(receiver.Handle, RepeatHotkeyId, choice.Modifiers, choice.Key))
+            { repeatShortcut = true; registeredRepeatIndex = index; return true; }
+            if (registeredRepeatIndex > 0)
+            {
+                var previous = HotkeySetting.Options[registeredRepeatIndex - 1];
+                repeatShortcut = Native.RegisterHotKey(receiver.Handle, RepeatHotkeyId, previous.Modifiers, previous.Key);
+            }
+            return false;
+        }
         private IntPtr OnMessage(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
         {
             if (msg == 0x0312 && w.ToInt32() == HotkeyId) { handled = true; Open(false); }
+            else if (msg == 0x0312 && w.ToInt32() == RepeatHotkeyId) { handled = true; RepeatLast(); }
             return IntPtr.Zero;
+        }
+        private async void RepeatLast()
+        {
+            if (disposed || busy || opening || (palette != null && palette.IsVisible)) return;
+            if (preferences.Recent.Count == 0)
+            {
+                tray.ShowBalloonTip(1800, "Déclic Emoji", "Choisis d’abord un emoji dans la palette.", Forms.ToolTipIcon.None);
+                return;
+            }
+            busy = true;
+            try
+            {
+                string text = preferences.Recent[0];
+                var destination = tracker.Capture(false);
+                if (destination != null) await destination.SnapshotAsync();
+                if (disposed) return;
+                for (int i = 0; i < 50 && Native.ModifiersDown(); i++) await Task.Delay(20);
+                if (Native.ModifiersDown() || disposed) return;
+                bool inserted = destination != null && destination.Activate() &&
+                    await destination.InsertAsync(text, copy, preferences.PreserveClipboard);
+                if (!inserted && !await copy(text))
+                {
+                    tray.ShowBalloonTip(1800, "Déclic Emoji", "Presse-papiers occupé. Réessaie le raccourci.", Forms.ToolTipIcon.None);
+                    return;
+                }
+                preferences.Used(text);
+                if (!inserted) tray.ShowBalloonTip(1800, "Emoji copié", text + "  ·  Ctrl + V pour le coller.", Forms.ToolTipIcon.None);
+            }
+            finally { busy = false; }
         }
         private async void Open(bool fromTray)
         {
@@ -121,13 +182,14 @@ namespace DeclicEmoji
                 if (disposed) return;
                 if (palette == null)
                 {
-                    palette = new Palette(new Catalog(), preferences, startup, TryHotkey, () => shortcut, Place);
+                    palette = new Palette(new Catalog(), preferences, startup, TryHotkey, TryRepeatHotkey, () => shortcut, Place);
                     palette.Picked += Choose;
+                    palette.Activated += (s, e) => palette.UpdateApplication(tracker.Capture(true)?.ApplicationId);
                     palette.Deactivated += (s, e) => palette.Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => {
-                        if (!busy && !opening && !palette.IsActive && !palette.OptionsOpen && palette.IsVisible) palette.Hide();
+                        if (!busy && !opening && !palette.IsActive && !palette.OptionsOpen && !palette.Pinned && palette.IsVisible) palette.Hide();
                     }));
                 }
-                palette.Prepare(shortcut);
+                palette.Prepare(shortcut, target?.ApplicationId);
                 Place();
                 palette.Show();
                 Place();
@@ -160,11 +222,12 @@ namespace DeclicEmoji
             busy = true;
             try
             {
-                var destination = target;
-                target = null;
+                var destination = palette.Pinned ? tracker.Capture(true) ?? target : target;
+                if (disposed || !palette.IsVisible) return;
+                target = palette.Pinned ? destination : null;
                 bool restored = !forceCopy && destination != null && destination.Activate();
-                palette.Hide();
-                bool inserted = restored && await destination.InsertAsync(item.Text, copy);
+                if (!palette.Pinned) palette.Hide();
+                bool inserted = restored && await destination.InsertAsync(item.Text, copy, preferences.PreserveClipboard);
                 if (!inserted && !await copy(item.Text))
                 {
                     target = destination;
@@ -183,7 +246,7 @@ namespace DeclicEmoji
             var assembly = Assembly.GetExecutingAssembly();
             var names = assembly.GetManifestResourceNames().Where(n => n.StartsWith("Credit.", StringComparison.Ordinal))
                 .OrderBy(n => n == "Credit.Credits.txt" ? "" : n, StringComparer.Ordinal);
-            var content = new System.Text.StringBuilder("Déclic Emoji 1.2.0\n\nUn clic sur le smiley près de l'horloge ouvre la palette. " +
+            var content = new System.Text.StringBuilder("Déclic Emoji 1.3.0\n\nUn clic sur le smiley près de l'horloge ouvre la palette. " +
                 "Choisis un emoji pour l'insérer au curseur ou le copier. Le clic droit ajoute ou retire un favori. Le bouton Options donne accès à la copie et aux variantes.\n\n" +
                 "La recherche accepte 14 langues hors ligne. Les favoris, les 36 derniers emoji et les préférences sont conservés sur cet ordinateur.\n\n");
             foreach (var name in names)
@@ -203,6 +266,7 @@ namespace DeclicEmoji
             tray.Dispose();
             trayMenu.Dispose();
             if (shortcut) Native.UnregisterHotKey(receiver.Handle, HotkeyId);
+            if (repeatShortcut) Native.UnregisterHotKey(receiver.Handle, RepeatHotkeyId);
             receiver.Dispose(); tracker.Dispose();
         }
     }

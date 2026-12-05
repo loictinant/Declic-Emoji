@@ -41,6 +41,7 @@
     <Resource Include="Art\Mark.png"/><Resource Include="Art\Twemoji.png"/>
     <EmbeddedResource Include="Data\catalog.tsv.gz"><LogicalName>catalog.gz</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Data\synonyms.tsv"><LogicalName>synonyms.txt</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Data\versions.tsv.gz"><LogicalName>versions.txt</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Art\Tray\Smile*.ico"><LogicalName>Tray.%(Filename).ico</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\notices\*.txt"><LogicalName>Credit.%(Filename).txt</LogicalName></EmbeddedResource>
   </ItemGroup>
