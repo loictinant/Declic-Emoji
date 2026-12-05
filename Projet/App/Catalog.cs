@@ -40,11 +40,13 @@ namespace DeclicEmoji
 
         public string Text { get; private set; }
         public string Label { get; private set; }
+        public string UnicodeVersion { get; internal set; }
         internal string Parent { get; private set; }
         internal int Group { get; private set; }
         internal string Titles { get; private set; }
         internal string Terms { get; private set; }
         internal string Common { get; private set; }
+        internal string[] FuzzyTerms { get; set; }
         private readonly BitmapSource atlas;
         private readonly int x, y;
         private BitmapSource image;
@@ -106,6 +108,24 @@ namespace DeclicEmoji
                     if (parts.Length == 2) synonyms[parts[0]] = "|" + string.Join("|", parts[1].Split('|').Select(Normalize)) + "|";
                 }
             }
+            foreach (var item in Bases)
+            {
+                string extra;
+                synonyms.TryGetValue(item.Text, out extra);
+                item.FuzzyTerms = (item.Titles + item.Terms + item.Common + extra)
+                    .Split(new[] { '|', ' ' }, StringSplitOptions.RemoveEmptyEntries).Distinct().ToArray();
+            }
+            using (var packed = Assembly.GetExecutingAssembly().GetManifestResourceStream("versions.txt"))
+            using (var reader = new StreamReader(new GZipStream(packed, CompressionMode.Decompress), Encoding.UTF8))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    var fields = line.Split(new[] { '\t' }, 2);
+                    Emoji item;
+                    if (fields.Length == 2 && ByText.TryGetValue(fields[0], out item)) item.UnicodeVersion = fields[1];
+                }
+            }
         }
 
         // Strip Latin accents, while keeping meaningful marks in Japanese, Korean and other scripts.
@@ -137,11 +157,15 @@ namespace DeclicEmoji
             return index.IndexOf(fragment, StringComparison.Ordinal) >= 0;
         }
 
-        private int Score(Emoji item, string phrase, string[] words)
+        private int Score(Emoji item, string phrase, string[] words, IDictionary<string, List<string>> custom)
         {
             string exact = "|" + phrase + "|";
             string extra;
             synonyms.TryGetValue(item.Text, out extra);
+            List<string> aliases;
+            string personal = custom != null && custom.TryGetValue(item.Text, out aliases) ?
+                "|" + string.Join("|", aliases.Select(Normalize)) + "|" : null;
+            if (personal != null && Has(personal, exact)) return 11000;
             if (extra != null && Has(extra, exact)) return 9500;
             if (Has(item.Common, exact)) return 10000;
             if (Has(item.Titles, exact)) return 9000;
@@ -151,18 +175,63 @@ namespace DeclicEmoji
             {
                 string term = "|" + word + "|", start = "|" + word, inner = " " + word;
                 if (Has(item.Titles, term) || Has(item.Common, term)) score += 80;
+                else if (personal != null && Has(personal, term)) score += 78;
                 else if (extra != null && Has(extra, term)) score += 74;
                 else if (Has(item.Terms, term)) score += 65;
                 else if (Has(item.Titles, start) || Has(item.Titles, inner) || Has(item.Common, start)) score += 45;
                 else if (Has(item.Terms, start) || Has(item.Terms, inner)) score += 35;
                 else if ((word.Length >= 3 || word.Any(c => c >= '\u3000')) &&
-                    (Has(item.Titles, word) || Has(item.Terms, word) || Has(item.Common, word) || (extra != null && Has(extra, word)))) score += 12;
+                    (Has(item.Titles, word) || Has(item.Terms, word) || Has(item.Common, word) ||
+                     (extra != null && Has(extra, word)) || (personal != null && Has(personal, word)))) score += 12;
                 else return -1;
             }
             return score;
         }
 
-        internal List<Emoji> Search(string input)
+        private static int Distance(string left, string right, int limit)
+        {
+            if (Math.Abs(left.Length - right.Length) > limit) return limit + 1;
+            var previous = Enumerable.Range(0, right.Length + 1).ToArray();
+            var current = new int[right.Length + 1];
+            for (int i = 1; i <= left.Length; i++)
+            {
+                current[0] = i;
+                int best = current[0];
+                for (int j = 1; j <= right.Length; j++)
+                {
+                    current[j] = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1),
+                        previous[j - 1] + (left[i - 1] == right[j - 1] ? 0 : 1));
+                    best = Math.Min(best, current[j]);
+                }
+                if (best > limit) return limit + 1;
+                var swap = previous; previous = current; current = swap;
+            }
+            return previous[right.Length];
+        }
+        private int FuzzyScore(Emoji item, string[] words, IDictionary<string, List<string>> custom)
+        {
+            List<string> aliases;
+            string[] personal = custom != null && custom.TryGetValue(item.Text, out aliases) ?
+                string.Join("|", aliases.Select(Normalize)).Split(new[] { '|', ' ' }, StringSplitOptions.RemoveEmptyEntries) :
+                new string[0];
+            int score = 0;
+            foreach (string word in words)
+            {
+                if (word.Length < 4) return -1;
+                int limit = word.Length >= 7 ? 2 : 1;
+                int best = limit + 1;
+                foreach (string term in item.FuzzyTerms.Concat(personal))
+                {
+                    if (Math.Abs(word.Length - term.Length) > limit) continue;
+                    best = Math.Min(best, Distance(word, term, limit));
+                    if (best == 0) break;
+                }
+                if (best > limit) return -1;
+                score += 10 - best * 3;
+            }
+            return score;
+        }
+        internal List<Emoji> Search(string input, IDictionary<string, List<string>> custom = null)
         {
             Emoji exact;
             if (byGlyph.TryGetValue(input.Trim().Replace("\ufe0f", ""), out exact)) return new List<Emoji> { exact };
@@ -172,7 +241,7 @@ namespace DeclicEmoji
             var matches = new List<KeyValuePair<Emoji, int>>();
             foreach (var item in Bases)
             {
-                int rank = Score(item, phrase, words);
+                int rank = Score(item, phrase, words, custom);
                 if (rank >= 0) matches.Add(new KeyValuePair<Emoji, int>(item, rank));
                 List<Emoji> family;
                 if (!Variants.TryGetValue(item.Text, out family)) continue;
@@ -180,12 +249,19 @@ namespace DeclicEmoji
                 {
                     // A broad match shows the base once. A specific request such as
                     // "thumbs up dark skin tone" can return the individual variation.
-                    if (rank >= 0 && !Has(variant.Titles, "|" + phrase + "|")) continue;
-                    int variantRank = Score(variant, phrase, words);
+                    List<string> variantAliases;
+                    bool personalMatch = custom != null && custom.TryGetValue(variant.Text, out variantAliases) &&
+                        variantAliases.Any(alias => Normalize(alias) == phrase);
+                    if (rank >= 0 && !Has(variant.Titles, "|" + phrase + "|") && !personalMatch) continue;
+                    int variantRank = Score(variant, phrase, words, custom);
                     if (variantRank >= 0) matches.Add(new KeyValuePair<Emoji, int>(variant, variantRank));
                 }
             }
-            return matches.OrderByDescending(pair => pair.Value).Select(pair => pair.Key).ToList();
+            if (matches.Count > 0) return matches.OrderByDescending(pair => pair.Value).Select(pair => pair.Key).ToList();
+            if (phrase.Length > 40 || words.Length > 3) return new List<Emoji>();
+            return Bases.Select(item => new KeyValuePair<Emoji, int>(item, FuzzyScore(item, words, custom)))
+                .Where(pair => pair.Value >= 0).OrderByDescending(pair => pair.Value).Take(50)
+                .Select(pair => pair.Key).ToList();
         }
     }
 }

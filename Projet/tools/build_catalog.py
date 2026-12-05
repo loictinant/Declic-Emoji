@@ -94,8 +94,9 @@ def main():
     if not atlas.exists():
         atlas.write_bytes(cached("twitter20.png", SPRITES + "/sheets-indexed-256/sheet_twitter_20_indexed_256.png").read_bytes())
     lines = []
+    versions = []
     for line in cached("emoji-test.txt", EMOJI).read_text("utf8").splitlines():
-        match = re.match(r"^([\dA-F ]+)\s*;\s*fully-qualified\s*#\s*\S+ E[\d.]+ (.+)$", line)
+        match = re.match(r"^([\dA-F ]+)\s*;\s*fully-qualified\s*#\s*\S+ E([\d.]+) (.+)$", line)
         if not match:
             continue
         char = glyph("-".join(match[1].split()))
@@ -103,18 +104,21 @@ def main():
         base_char = glyph(base["unified"])
         localized = [locale.get(key(char), {}) for locale in languages]
         titles = [row.get("tts", "") for row in localized]
-        title = titles[0] or titles[1] or match[2]
+        title = titles[0] or titles[1] or match[3]
         keywords = [word for row in localized for word in row.get("keywords", "").split("|")]
         keywords.extend(base["short_names"])
         if char != base_char:
             keywords.extend(FAMILIAR.get(base_char, "").split("|"))
         fields = [char, base_char, str(GROUPS.index(base["category"])), str(entry["sheet_x"]),
-                  str(entry["sheet_y"]), title, index([*titles, match[2]]),
+                  str(entry["sheet_y"]), title, index([*titles, match[3]]),
                   index(keywords), index(FAMILIAR.get(char, "").split("|"))]
         assert all("\t" not in field and "\n" not in field for field in fields)
         lines.append("\t".join(fields))
+        versions.append(char + "\t" + match[2])
     catalog = ROOT / "App/Data/catalog.tsv.gz"
     catalog.write_bytes(gzip.compress(("\n".join(lines) + "\n").encode("utf8"), compresslevel=9, mtime=0))
+    (ROOT / "App/Data/versions.tsv.gz").write_bytes(
+        gzip.compress(("\n".join(versions) + "\n").encode("utf8"), compresslevel=9, mtime=0))
     base_count = sum(row.split("\t")[0] == row.split("\t")[1] for row in lines)
     print(f"{len(lines)} emoji, {base_count} base entries, {len(languages)} search languages")
 

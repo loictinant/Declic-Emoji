@@ -65,6 +65,16 @@ namespace DeclicEmoji
         {
             this.window = window; this.process = process; this.thread = thread; this.initialChild = initialChild;
         }
+        internal string ApplicationId
+        {
+            get
+            {
+                try { using (var app = Process.GetProcessById((int)process)) return app.ProcessName.ToLowerInvariant(); }
+                catch (ArgumentException) { return null; }
+                catch (InvalidOperationException) { return null; }
+                catch (System.ComponentModel.Win32Exception) { return null; }
+            }
+        }
 
         private bool SameWindow()
         {
@@ -149,7 +159,7 @@ namespace DeclicEmoji
             return !knownReadOnly && SameWindow() &&
                 (previousForeground == window || Native.SetForegroundWindow(window));
         }
-        internal async Task<bool> InsertAsync(string text, Func<string, Task<bool>> copy = null)
+        internal async Task<bool> InsertAsync(string text, Func<string, Task<bool>> copy = null, bool preserveClipboard = false)
         {
             // The application that regains focus may restore its document after its top-level HWND.
             for (int i = 0; i < 10 && Focus() == IntPtr.Zero; i++)
@@ -167,13 +177,45 @@ namespace DeclicEmoji
             if (Native.ModifiersDown() || Focus() != child) return false;
             // Browser and chat editors often process paste events, including emoji sequences,
             // more reliably than isolated UTF-16 key strokes. The clipboard keeps the chosen text.
-            if (copy != null && await copy(text) && Focus() == child && Native.PasteClipboard()) return true;
+            if (copy != null)
+            {
+                var previous = preserveClipboard ? ClipboardOutput.Capture() : null;
+                if (await copy(text))
+                {
+                    bool pasted = Focus() == child && Native.PasteClipboard();
+                    if (preserveClipboard) await ClipboardOutput.RestoreAsync(previous, text);
+                    if (pasted) return true;
+                }
+            }
             return Focus() == child && Native.TypeUnicode(text);
         }
     }
 
     internal static class ClipboardOutput
     {
+        internal sealed class Snapshot
+        {
+            internal System.Windows.IDataObject Data;
+            internal bool Valid;
+        }
+        internal static Snapshot Capture()
+        {
+            try { return new Snapshot { Data = Clipboard.GetDataObject(), Valid = true }; }
+            catch (ExternalException) { return null; }
+        }
+        internal static async Task RestoreAsync(Snapshot previous, string text)
+        {
+            if (previous == null || !previous.Valid) return;
+            // Give the destination time to consume the paste, and leave a newer user copy intact.
+            await Task.Delay(180);
+            try
+            {
+                if (!Clipboard.ContainsText() || Clipboard.GetText() != text) return;
+                if (previous.Data == null) Clipboard.Clear();
+                else Clipboard.SetDataObject(previous.Data, true);
+            }
+            catch (ExternalException) { }
+        }
         internal static async Task<bool> CopyAsync(string emoji)
         {
             for (int attempt = 0; attempt < 6; attempt++)
