@@ -25,6 +25,12 @@ namespace DeclicEmoji
         [STAThread]
         private static void Main(string[] args)
         {
+            if (args.Contains("--self-test", StringComparer.OrdinalIgnoreCase))
+            {
+                try { new Application(); SelfTest.Run(); Environment.ExitCode = 0; }
+                catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+                return;
+            }
             bool first;
             using (var signal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\DeclicEmoji.Palette.1"))
             using (var mutex = new Mutex(false, @"Local\DeclicEmoji.Instance.1", out first))
