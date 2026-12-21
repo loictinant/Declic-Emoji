@@ -11,21 +11,24 @@ namespace DeclicEmoji
         private readonly Preferences preferences;
         private readonly StartupSetting startup;
         private readonly Func<int, bool> changeHotkey;
+        private readonly Func<int, bool> changeRepeatHotkey;
         private readonly Action changed;
         private readonly CheckBox startWithWindows;
         private readonly TextBlock startMessage;
         private readonly ComboBox hotkeys;
         private readonly ListBox collections;
+        private readonly ListBox keywords;
         private readonly TextBox collectionName;
         private LoginState startupState;
         private bool updatingStartup, updatingHotkey;
 
         internal SettingsWindow(Preferences preferences, StartupSetting startup,
-            Func<int, bool> changeHotkey, Action changed)
+            Func<int, bool> changeHotkey, Func<int, bool> changeRepeatHotkey, Action changed)
         {
             this.preferences = preferences;
             this.startup = startup;
             this.changeHotkey = changeHotkey;
+            this.changeRepeatHotkey = changeRepeatHotkey;
             this.changed = changed;
             Title = "Déclic Emoji · Paramètres";
             Width = 520; Height = 620; MinWidth = 400; MinHeight = 440;
@@ -66,6 +69,32 @@ namespace DeclicEmoji
                     updatingHotkey = true; hotkeys.SelectedIndex = preferences.HotkeyIndex; updatingHotkey = false;
                 }
             };
+
+            general.Children.Add(Label("Raccourci pour réinsérer le dernier choix"));
+            var repeatHotkeys = Choice(new[] { "Désactivé" }.Concat(HotkeySetting.Options.Select(option => option.Label)).ToArray(),
+                preferences.RepeatHotkeyIndex);
+            general.Children.Add(repeatHotkeys);
+            var repeatNote = new TextBlock { Text = "Insère le dernier emoji ou kaomoji utilisé sans ouvrir la palette.",
+                FontSize = 11, Foreground = Brushes.DimGray, Margin = new Thickness(5, 0, 0, 3) };
+            general.Children.Add(repeatNote);
+            repeatHotkeys.SelectionChanged += (s, e) => {
+                if (repeatHotkeys.SelectedIndex < 0 || repeatHotkeys.SelectedIndex == preferences.RepeatHotkeyIndex) return;
+                if (changeRepeatHotkey(repeatHotkeys.SelectedIndex))
+                {
+                    preferences.RepeatHotkeyIndex = repeatHotkeys.SelectedIndex;
+                    SaveAndRefresh(); repeatNote.Text = "Raccourci enregistré.";
+                }
+                else
+                {
+                    repeatNote.Text = "Raccourci indisponible ou déjà utilisé pour ouvrir la palette.";
+                    repeatHotkeys.SelectedIndex = preferences.RepeatHotkeyIndex;
+                }
+            };
+            var preserveClipboard = new CheckBox { Content = "Préserver le presse-papiers après une insertion", IsChecked = preferences.PreserveClipboard,
+                Margin = new Thickness(6, 6, 0, 3), FontWeight = FontWeights.Normal,
+                ToolTip = "L'emoji reste dans le presse-papiers si l'insertion échoue et qu'une copie est nécessaire." };
+            general.Children.Add(preserveClipboard);
+            preserveClipboard.Click += (s, e) => { preferences.PreserveClipboard = preserveClipboard.IsChecked == true; SaveAndRefresh(); };
 
             var appearance = Section("Apparence et résultats", stack);
             appearance.Children.Add(Label("Teint préféré des emoji"));
@@ -109,6 +138,20 @@ namespace DeclicEmoji
                     MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
                 preferences.RemoveCollection(name); RefreshCollections(); changed();
             };
+            var keywordSection = Section("Mots-clés personnels", stack);
+            keywordSection.Children.Add(new TextBlock { Text = "Ajoute un mot-clé depuis Options sur un emoji. Recherche-le ensuite dans la palette.",
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5, 0, 0, 8), FontWeight = FontWeights.Normal });
+            keywords = new ListBox { MinHeight = 55, MaxHeight = 115, Margin = new Thickness(5, 0, 5, 7), Foreground = Brushes.Black };
+            keywordSection.Children.Add(keywords);
+            var removeKeyword = new Button { Content = "Supprimer le mot-clé choisi", Padding = new Thickness(11, 5, 11, 5),
+                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(5, 0, 0, 4) };
+            keywordSection.Children.Add(removeKeyword);
+            RefreshKeywords();
+            removeKeyword.Click += (s, e) => {
+                var entry = keywords.SelectedItem as KeywordEntry;
+                if (entry == null) return;
+                preferences.RemoveKeyword(entry.Emoji, entry.Word); RefreshKeywords(); changed();
+            };
             var close = new Button { Content = "Fermer", MinWidth = 100, Padding = new Thickness(13, 7, 13, 7),
                 HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 11, 4, 0) };
             close.Click += (s, e) => Close(); stack.Children.Add(close);
@@ -140,6 +183,16 @@ namespace DeclicEmoji
                 Color.FromRgb(180, 203, 187) : Color.FromRgb(105, 116, 108));
         }
         private void RefreshCollections() { collections.ItemsSource = preferences.Collections.Keys.OrderBy(s => s).ToList(); }
+        private sealed class KeywordEntry
+        {
+            internal string Emoji, Word;
+            public override string ToString() { return Emoji + "  —  " + Word; }
+        }
+        private void RefreshKeywords()
+        {
+            keywords.ItemsSource = preferences.Keywords.OrderBy(pair => pair.Key)
+                .SelectMany(pair => pair.Value.Select(word => new KeywordEntry { Emoji = pair.Key, Word = word })).ToList();
+        }
         private void AddCollection()
         {
             string name = collectionName.Text.Trim();

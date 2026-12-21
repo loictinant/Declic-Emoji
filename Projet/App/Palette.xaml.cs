@@ -1,22 +1,26 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using System.Windows.Media.Imaging;
 
 namespace DeclicEmoji
 {
     public partial class Palette : Window
     {
-        private const int FavoritePage = -2, RecentPage = -1, KaomojiPage = -3, CollectionBase = 1000;
+        private const int FavoritePage = -2, RecentPage = -1, KaomojiPage = -3, AppFavoritePage = -4, CollectionBase = 1000;
         private readonly Catalog catalog;
         private readonly Preferences preferences;
         private readonly StartupSetting startup;
         private readonly Func<int, bool> changeHotkey;
+        private readonly Func<int, bool> changeRepeatHotkey;
         private readonly Func<bool> shortcutActive;
         private readonly Action arrange;
         private readonly Dictionary<int, Button> buttons = new Dictionary<int, Button>();
@@ -25,16 +29,20 @@ namespace DeclicEmoji
         private List<Emoji> visible = new List<Emoji>();
         private Emoji preview;
         private int page;
+        private int lastGroupPage;
+        private string currentApp;
         internal event Action<Emoji, bool> Picked;
         internal bool OptionsOpen { get; private set; }
+        internal bool Pinned { get { return preferences.KeepOpen; } }
 
         internal Palette(Catalog catalog, Preferences preferences, StartupSetting startup,
-            Func<int, bool> changeHotkey, Func<bool> shortcutActive, Action arrange)
+            Func<int, bool> changeHotkey, Func<int, bool> changeRepeatHotkey, Func<bool> shortcutActive, Action arrange)
         {
             this.catalog = catalog;
             this.preferences = preferences;
             this.startup = startup;
             this.changeHotkey = changeHotkey;
+            this.changeRepeatHotkey = changeRepeatHotkey;
             this.shortcutActive = shortcutActive;
             this.arrange = arrange;
             InitializeComponent();
@@ -51,6 +59,7 @@ namespace DeclicEmoji
         {
             buttons.Clear(); collectionPages.Clear(); Navigation.Children.Clear();
             AddNav(FavoritePage, "Favoris", "★", null);
+            if (!string.IsNullOrEmpty(currentApp)) AddNav(AppFavoritePage, "Favoris · " + currentApp, "★", null);
             AddNav(RecentPage, "Récents", "◷", null);
             AddNav(KaomojiPage, "Kaomoji", "ッ", null);
             int id = CollectionBase;
@@ -79,23 +88,44 @@ namespace DeclicEmoji
                 VerticalAlignment = VerticalAlignment.Center });
             var button = new Button { Style = (Style)FindResource("NavButton"), Content = body };
             AutomationProperties.SetName(button, title);
-            button.Click += (s, e) => { page = id; SearchBox.Clear(); RefreshList(); };
+            button.Click += (s, e) => { page = id; if (id >= 0 && id < Catalog.Groups.Length) lastGroupPage = id;
+                SearchBox.Clear(); RefreshList(); };
             buttons.Add(id, button);
             Navigation.Children.Add(button);
         }
-        internal void Prepare(bool shortcut)
+        internal void Prepare(bool shortcut, string app)
         {
+            UpdateApplication(app);
             SearchBox.Clear();
             ShortcutBadge.Visibility = shortcut ? Visibility.Visible : Visibility.Collapsed;
             ShortcutText.Text = HotkeySetting.Options[preferences.HotkeyIndex].Label;
+            UpdatePin();
             RefreshList();
         }
+        internal void UpdateApplication(string app)
+        {
+            if (currentApp == app) return;
+            currentApp = app; RebuildNavigation(); RefreshList();
+        }
+        private void UpdatePin()
+        {
+            PinButton.Content = Pinned ? "◆" : "◇";
+            PinButton.ToolTip = Pinned ? "Désépingler la palette" : "Épingler la palette";
+            AutomationProperties.SetName(PinButton, (string)PinButton.ToolTip);
+        }
+        private void OnPin(object sender, RoutedEventArgs e)
+        {
+            preferences.KeepOpen = !preferences.KeepOpen;
+            preferences.Save(); UpdatePin();
+            Status.Text = Pinned ? "Palette épinglée : choisis plusieurs emoji." : "Palette désépinglée.";
+        }
+        private void OnSearchScope(object sender, SelectionChangedEventArgs e) { if (searchDelay != null) RefreshList(); }
         private void OnSettings(object sender, RoutedEventArgs e)
         {
             OptionsOpen = true;
             try
             {
-                var settings = new SettingsWindow(preferences, startup, changeHotkey, () => {
+                var settings = new SettingsWindow(preferences, startup, changeHotkey, changeRepeatHotkey, () => {
                     RebuildNavigation(); ApplyAppearance(); RefreshList();
                     ShortcutBadge.Visibility = shortcutActive() ? Visibility.Visible : Visibility.Collapsed;
                     ShortcutText.Text = HotkeySetting.Options[preferences.HotkeyIndex].Label;
@@ -149,6 +179,13 @@ namespace DeclicEmoji
 
         private Emoji Preferred(Emoji item)
         {
+            if (!item.IsKaomoji && item.Text == item.Parent)
+            {
+                string selected;
+                Emoji chosen;
+                if (preferences.PreferredVariants.TryGetValue(item.Text, out selected) &&
+                    catalog.ByText.TryGetValue(selected, out chosen) && chosen.Parent == item.Text) return chosen;
+            }
             if (preferences.SkinTone == 0 || item.IsKaomoji || item.Text != item.Parent) return item;
             List<Emoji> variants;
             if (!catalog.Variants.TryGetValue(item.Text, out variants)) return item;
@@ -157,6 +194,27 @@ namespace DeclicEmoji
                 Enumerable.Range(0x1F3FB, 5).All(point => point == 0x1F3FA + preferences.SkinTone ||
                     !candidate.Text.Contains(char.ConvertFromUtf32(point))));
             return match ?? item;
+        }
+        private List<Emoji> SearchKaomoji(string input)
+        {
+            var matches = Kaomoji.Search(input);
+            string phrase = Catalog.Normalize(input);
+            if (phrase.Length == 0) return matches;
+            foreach (var pair in preferences.Keywords)
+            {
+                Emoji item;
+                if (!Kaomoji.ByText.TryGetValue(pair.Key, out item) ||
+                    !pair.Value.Any(word => Catalog.Normalize(word).Contains(phrase)) || matches.Contains(item)) continue;
+                matches.Insert(0, item);
+            }
+            return matches;
+        }
+        private bool SavedMatch(Emoji item, HashSet<string> saved)
+        {
+            if (saved.Contains(item.Text) || saved.Contains(item.Parent)) return true;
+            List<Emoji> family;
+            return item.Text == item.Parent && catalog.Variants.TryGetValue(item.Text, out family) &&
+                family.Any(variant => saved.Contains(variant.Text));
         }
         private void RefreshList()
         {
@@ -173,11 +231,36 @@ namespace DeclicEmoji
             ClearButton.Visibility = SearchBox.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             if (searching)
             {
-                SectionTitle.Text = page == KaomojiPage ? "Recherche kaomoji" : "Résultats";
-                visible = page == KaomojiPage ? Kaomoji.Search(SearchBox.Text) :
-                    catalog.Search(SearchBox.Text).Select(Preferred).Distinct().ToList();
+                int scope = SearchScopeBox.SelectedIndex;
+                SectionTitle.Text = scope == 1 ? "Recherche · catégorie" : scope == 2 ? "Recherche · favoris" :
+                    scope == 3 ? "Recherche · récents" : page == KaomojiPage ? "Recherche kaomoji" : "Résultats";
+                if (page == KaomojiPage && scope == 0) visible = SearchKaomoji(SearchBox.Text);
+                else if (scope == 2 || scope == 3)
+                {
+                    var saved = Saved(scope == 2 ?
+                        preferences.FavoritesFor(currentApp).Concat(preferences.Favorites) : preferences.Recent);
+                    var savedTexts = new HashSet<string>(saved.Select(item => item.Text));
+                    var parents = new HashSet<string>(catalog.Search(SearchBox.Text, preferences.Keywords,
+                        item => SavedMatch(item, savedTexts)).Select(item => item.Parent));
+                    var kaomoji = new HashSet<Emoji>(SearchKaomoji(SearchBox.Text));
+                    visible = saved.Where(item => item.IsKaomoji ? kaomoji.Contains(item) : parents.Contains(item.Parent))
+                        .Distinct().ToList();
+                }
+                else
+                {
+                    visible = catalog.Search(SearchBox.Text, preferences.Keywords,
+                        scope == 1 ? new Func<Emoji, bool>(item => item.Group == lastGroupPage) : null)
+                        .Select(Preferred).Distinct().ToList();
+                    if (scope == 0) visible.AddRange(SearchKaomoji(SearchBox.Text).Where(item => !visible.Contains(item)));
+                }
+                if (scope == 0 && !string.IsNullOrEmpty(currentApp))
+                {
+                    var appFavorites = new HashSet<string>(preferences.FavoritesFor(currentApp));
+                    visible = visible.OrderByDescending(item => appFavorites.Contains(item.Text) || appFavorites.Contains(item.Parent)).ToList();
+                }
             }
             else if (page == FavoritePage) { SectionTitle.Text = "Favoris"; visible = Saved(preferences.Favorites); }
+            else if (page == AppFavoritePage) { SectionTitle.Text = "Favoris · " + currentApp; visible = Saved(preferences.FavoritesFor(currentApp)); }
             else if (page == RecentPage) { SectionTitle.Text = "Récents"; visible = Saved(preferences.Recent); }
             else if (page == KaomojiPage) { SectionTitle.Text = "Kaomoji"; visible = Kaomoji.Items.Distinct().ToList(); }
             else if (collectionPages.ContainsKey(page))
@@ -190,7 +273,7 @@ namespace DeclicEmoji
                 Math.Max(2, preferences.Columns - 4) : preferences.Columns;
             Tag = columns;
             ResultCount.Text = visible.Count.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) +
-                (page == KaomojiPage ? " kaomoji" : " choix");
+                (page == KaomojiPage && (!searching || SearchScopeBox.SelectedIndex == 0) ? " kaomoji" : " choix");
             var rows = new List<List<Emoji>>();
             for (int i = 0; i < visible.Count; i += columns) rows.Add(visible.GetRange(i, Math.Min(columns, visible.Count - i)));
             Rows.ItemsSource = rows;
@@ -211,7 +294,8 @@ namespace DeclicEmoji
             PreviewKaomoji.Visibility = item != null && item.IsKaomoji ? Visibility.Visible : Visibility.Collapsed;
             PreviewKaomoji.Text = item == null ? "" : item.Text;
             PreviewLabel.Text = item == null ? "Déclic Emoji" : item.Label;
-            Status.Text = item == null ? "Recherche multilingue hors ligne" : "Clic pour choisir · Clic droit pour les favoris";
+            Status.Text = item == null ? "Recherche multilingue hors ligne" : item.IsKaomoji ?
+                "Kaomoji · clic pour choisir" : "Unicode Emoji " + (item.UnicodeVersion ?? "?") + " · affichage selon Windows";
             StarButton.Visibility = OptionsButton.Visibility = item == null ? Visibility.Collapsed : Visibility.Visible;
             if (item == null) return;
             bool starred = preferences.Favorites.Contains(item.Text);
@@ -275,7 +359,18 @@ namespace DeclicEmoji
             menu.Closed -= OnOptionsClosed;
             menu.Closed += OnOptionsClosed;
             menu.Items.Add(ActionItem(preferences.Favorites.Contains(item.Text) ? "Retirer des favoris" : "Ajouter aux favoris", () => Favorite(item)));
+            if (!string.IsNullOrEmpty(currentApp))
+            {
+                bool starred = preferences.FavoritesFor(currentApp).Contains(item.Text);
+                menu.Items.Add(ActionItem((starred ? "Retirer des favoris · " : "Ajouter aux favoris · ") + currentApp, () => {
+                    bool added = preferences.ToggleAppFavorite(currentApp, item.Text);
+                    if (page == AppFavoritePage && string.IsNullOrWhiteSpace(SearchBox.Text)) RefreshList();
+                    Status.Text = added ? "Ajouté aux favoris de " + currentApp : "Retiré des favoris de " + currentApp;
+                }));
+            }
             menu.Items.Add(ActionItem("Copier dans le presse-papiers", () => Picked?.Invoke(item, true)));
+            if (!item.IsKaomoji) menu.Items.Add(ActionItem("Copier comme image", () => CopyImage(item)));
+            menu.Items.Add(ActionItem("Ajouter un mot-clé personnel", () => PromptKeyword(item)));
             if (preferences.Collections.Count > 0)
             {
                 var groups = new MenuItem { Header = "Collections personnelles" };
@@ -299,7 +394,68 @@ namespace DeclicEmoji
                 variants.Items.Add(ActionItem("Teinte par défaut", () => Picked?.Invoke(standard, false), standard));
                 foreach (var variant in family) variants.Items.Add(ActionItem(variant.Label, () => Picked?.Invoke(variant, false), variant));
                 menu.Items.Add(variants);
+                string selected;
+                preferences.PreferredVariants.TryGetValue(item.Parent, out selected);
+                var preferred = new MenuItem { Header = "Teint favori pour cet emoji" };
+                preferred.Items.Add(ActionItem((selected == null ? "✓ " : "") + "Utiliser le réglage global", () => {
+                    preferences.SetPreferredVariant(item.Parent, null); RefreshList();
+                }));
+                preferred.Items.Add(ActionItem((selected == standard.Text ? "✓ " : "") + "Teinte par défaut", () => {
+                    preferences.SetPreferredVariant(item.Parent, standard.Text); RefreshList();
+                }, standard));
+                foreach (var variant in family)
+                {
+                    var choice = variant;
+                    preferred.Items.Add(ActionItem((selected == choice.Text ? "✓ " : "") + choice.Label, () => {
+                        preferences.SetPreferredVariant(item.Parent, choice.Text); RefreshList();
+                    }, choice));
+                }
+                menu.Items.Add(preferred);
             }
+        }
+        private void CopyImage(Emoji item)
+        {
+            try
+            {
+                var image = new TransformedBitmap(item.Image, new ScaleTransform(4, 4));
+                image.Freeze();
+                var png = new PngBitmapEncoder();
+                png.Frames.Add(BitmapFrame.Create(image));
+                using (var stream = new MemoryStream())
+                {
+                    png.Save(stream);
+                    var data = new DataObject();
+                    data.SetImage(image);
+                    data.SetData("PNG", new MemoryStream(stream.ToArray()));
+                    Clipboard.SetDataObject(data, true);
+                }
+                Status.Text = "Image Twemoji copiée.";
+            }
+            catch (ExternalException) { Error("Presse-papiers occupé. Réessaie."); }
+        }
+        private void PromptKeyword(Emoji item)
+        {
+            OptionsOpen = true;
+            try
+            {
+                var input = new TextBox { MaxLength = 64, MinHeight = 29, Margin = new Thickness(0, 7, 0, 7) };
+                var message = new TextBlock { Text = "Associe un mot ou une expression à " + item.Text + ".", TextWrapping = TextWrapping.Wrap };
+                var add = new Button { Content = "Ajouter", MinWidth = 90, Padding = new Thickness(10, 5, 10, 5),
+                    HorizontalAlignment = HorizontalAlignment.Right };
+                var body = new StackPanel { Margin = new Thickness(16) };
+                body.Children.Add(message); body.Children.Add(input); body.Children.Add(add);
+                var dialog = new Window { Title = "Mot-clé personnel", Owner = this, Content = body, Width = 340, Height = 160,
+                    ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    ShowInTaskbar = false, Topmost = true };
+                add.Click += (s, e) => {
+                    if (preferences.AddKeyword(item.Text, input.Text)) { dialog.DialogResult = true; RefreshList(); }
+                    else message.Text = "Saisis un nouveau mot-clé (64 caractères maximum).";
+                };
+                input.KeyDown += (s, e) => { if (e.Key == Key.Enter) { add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); e.Handled = true; } };
+                dialog.Loaded += (s, e) => input.Focus();
+                dialog.ShowDialog();
+            }
+            finally { OptionsOpen = false; }
         }
         private void OnOptionsClosed(object sender, RoutedEventArgs e) { OptionsOpen = false; }
         private static T FirstChild<T>(DependencyObject parent) where T : DependencyObject
@@ -313,19 +469,78 @@ namespace DeclicEmoji
             }
             return null;
         }
+        private static Button ButtonFor(DependencyObject parent, Emoji item)
+        {
+            if (parent == null) return null;
+            var button = parent as Button;
+            if (button != null && ReferenceEquals(button.DataContext, item)) return button;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var match = ButtonFor(VisualTreeHelper.GetChild(parent, i), item);
+                if (match != null) return match;
+            }
+            return null;
+        }
+        private void FocusResult(int index)
+        {
+            if (index < 0 || index >= visible.Count) return;
+            int columns = (int)Tag;
+            int row = index / columns;
+            var rows = Rows.ItemsSource as List<List<Emoji>>;
+            if (rows == null || row >= rows.Count) return;
+            Rows.ScrollIntoView(rows[row]); Rows.UpdateLayout();
+            ButtonFor(Rows.ItemContainerGenerator.ContainerFromIndex(row), visible[index])?.Focus();
+        }
         private void OnPaletteKey(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Escape) { Hide(); e.Handled = true; }
             else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
             { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; }
+            else if (e.Key == Key.Tab && (Keyboard.Modifiers & ModifierKeys.Control) != 0)
+            {
+                var pages = Navigation.Children.OfType<Button>().ToList();
+                int current = pages.FindIndex(button => buttons.ContainsKey(page) && ReferenceEquals(button, buttons[page]));
+                int direction = (Keyboard.Modifiers & ModifierKeys.Shift) != 0 ? -1 : 1;
+                int next = (current + direction + pages.Count) % pages.Count;
+                page = buttons.First(pair => ReferenceEquals(pair.Value, pages[next])).Key;
+                if (page >= 0 && page < Catalog.Groups.Length) lastGroupPage = page;
+                SearchBox.Clear(); RefreshList(); pages[next].Focus(); e.Handled = true;
+            }
             else if (SearchBox.IsKeyboardFocused && (e.Key == Key.Down || e.Key == Key.Enter))
             {
                 RefreshList();
                 if (visible.Count > 0)
                 {
                     if (e.Key == Key.Enter) Picked?.Invoke(visible[0], false);
-                    else { Rows.UpdateLayout(); FirstChild<Button>(Rows.ItemContainerGenerator.ContainerFromIndex(0))?.Focus(); }
+                    else FocusResult(0);
                 }
+                e.Handled = true;
+            }
+            else
+            {
+                var focused = Keyboard.FocusedElement as Button;
+                var item = focused?.DataContext as Emoji;
+                if (item == null) return;
+                int index = visible.IndexOf(item);
+                if (index < 0) return;
+                int next = index;
+                int columns = (int)Tag;
+                if (e.Key == Key.Left) next--;
+                else if (e.Key == Key.Right) next++;
+                else if (e.Key == Key.Up) next -= columns;
+                else if (e.Key == Key.Down) next += columns;
+                else if (e.Key == Key.Home) next = 0;
+                else if (e.Key == Key.End) next = visible.Count - 1;
+                else if (e.Key == Key.F4 || (e.Key == Key.F10 && (Keyboard.Modifiers & ModifierKeys.Shift) != 0))
+                {
+                    BuildOptions(item, focused.ContextMenu);
+                    focused.ContextMenu.PlacementTarget = focused;
+                    focused.ContextMenu.IsOpen = true;
+                    e.Handled = true; return;
+                }
+                else return;
+                if (next < 0) SearchBox.Focus();
+                else FocusResult(Math.Min(next, visible.Count - 1));
                 e.Handled = true;
             }
         }

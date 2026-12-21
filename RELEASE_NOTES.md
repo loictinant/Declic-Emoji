@@ -1,7 +1,7 @@
-# Déclic Emoji 1.2.0
+# Déclic Emoji 1.3.0
 
-Palette Windows gratuite, dons facultatifs. Nouveautés : collections personnelles, kaomoji, recherche enrichie en 14 langues, choix du teint favori, raccourci personnalisable, affichage clair ou sombre, taille et nombre de colonnes configurables. **Démarrer avec Windows** est activé par défaut dans les paramètres et reste désactivable.
+Cette version ajoute un raccourci facultatif pour réinsérer le dernier choix, une recherche tolérante aux fautes, des mots-clés personnels et des filtres par catégorie, favoris ou récents. La navigation au clavier couvre la grille et les options. Les favoris peuvent aussi être propres à chaque application.
 
-L’insertion dans les éditeurs de navigateur et les messageries utilise un collage lorsque leur zone de texte est reconnue. Un champ introuvable, protégé ou non modifiable déclenche une copie dans le presse-papiers. Les favoris et les préférences des versions précédentes restent conservés.
+Le presse-papiers est restauré après un collage réussi lorsque c’est possible. Les emoji peuvent être copiés comme images Twemoji, une variante favorite peut être choisie pour chaque emoji, et la palette peut rester épinglée pour plusieurs sélections. La version Unicode de chaque emoji est affichée dans la palette.
 
-Télécharge `DeclicEmoji-1.2.0.exe` pour lancer immédiatement l’application sur Windows 10/11. Le programme utilise .NET Framework 4.7.2 et ne nécessite aucune installation. Vérifie les [notes d’utilisation](README.md) et la [politique de confidentialité](CONFIDENTIALITE.md).
+Télécharge `DeclicEmoji-1.3.0.exe` pour Windows 10/11. L’application utilise .NET Framework 4.7.2. Les données restent locales, sans compte ni télémétrie. Consulte les [notes d’utilisation](README.md) et la [politique de confidentialité](CONFIDENTIALITE.md).
