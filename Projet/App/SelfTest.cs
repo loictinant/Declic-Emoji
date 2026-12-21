@@ -26,6 +26,16 @@ namespace DeclicEmoji
             Check(catalog.Search("ronronpon", aliases).Any(item => item.Text == "🐱"),
                 "Un mot-clé personnel doit retrouver son emoji.");
 
+            var uiPreferences = new Preferences(Path.Combine(Path.GetTempPath(),
+                "DeclicEmoji-ui-" + Guid.NewGuid().ToString("N") + ".txt"));
+            var startup = new StartupSetting(uiPreferences, "", "", false);
+            var palette = new Palette(catalog, uiPreferences, startup, index => true, index => true, () => true, () => { });
+            palette.Prepare(true, "notepad");
+            Check(palette.SearchBox != null, "La palette ne s'initialise pas.");
+            palette.Close();
+            var settings = new SettingsWindow(uiPreferences, startup, index => true, index => true, () => { });
+            settings.Close();
+
             string directory = Path.Combine(Path.GetTempPath(), "DeclicEmojiSelfTest-" + Guid.NewGuid().ToString("N"));
             string path = Path.Combine(directory, "preferences.txt");
             try
